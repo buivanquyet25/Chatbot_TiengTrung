@@ -1,0 +1,706 @@
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Noto+Serif+SC:wght@500;600;700;900&family=Inter:wght@400;500;600&display=swap');
+
+/* =====================================================================
+   LÃO SƯ AI - HỆ THỐNG GIAO DIỆN 3D "MỰC & GIẤY HIỆN ĐẠI"
+   Pha trộn giữa Thư pháp Á Đông và Glassmorphism cao cấp
+   ===================================================================== */
+
+:root {
+    /* Bảng màu nhận diện thương hiệu Lão Sư AI */
+    --bg-cream: #F5F0E6;
+    --paper-surface: rgba(255, 253, 248, 0.85);
+    --paper-card: rgba(255, 253, 248, 0.88);
+    --paper-solid: #FFFDF8;
+    
+    --ink-dark: #1B2A33;
+    --ink-deep: #0D1B22;
+    --ink-muted: #5E6E80;
+    --border-line: rgba(230, 223, 209, 0.85);
+    --border-subtle: rgba(26, 156, 138, 0.22);
+
+    --teal-accent: #1A9C8A;
+    --teal-glow: #2EE6C5;
+    --teal-dark: #10665E;
+    
+    --gold-accent: #F5B83D;
+    --gold-glow: rgba(245, 184, 61, 0.45);
+    --coral-accent: #E5654F;
+    --coral-glow: rgba(229, 101, 79, 0.35);
+
+    --sidebar-from: #0F3A45;
+    --sidebar-to: #0B2A33;
+    --sidebar-text: #EFF8F3;
+
+    --shadow-soft: 0 8px 24px rgba(27, 42, 51, 0.06);
+    --shadow-card: 0 12px 32px rgba(27, 42, 51, 0.08);
+    --shadow-glow-teal: 0 0 20px rgba(46, 230, 197, 0.35);
+    --shadow-glow-gold: 0 0 22px rgba(245, 184, 61, 0.42);
+
+    --radius-sm: 8px;
+    --radius-md: 14px;
+    --radius-lg: 20px;
+    --radius-pill: 9999px;
+}
+
+/* =====================================================================
+   1. CẤU TRÚC NỀN & TRONG SUỐT CHO CANVAS THREE.JS HIỂN THỊ
+   ===================================================================== */
+html, body {
+    background-color: var(--bg-cream) !important;
+    color: var(--ink-dark) !important;
+    font-family: 'Be Vietnam Pro', 'Inter', -apple-system, sans-serif !important;
+    overflow-x: hidden !important;
+}
+
+/* Three.js Canvas nằm cố định phía sau toàn bộ nội dung */
+#laosu-three-canvas {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    z-index: 0 !important;
+    pointer-events: none !important;
+    display: block !important;
+}
+
+/* Đặt nền Streamlit thành trong suốt để lộ nền 3D WebGL */
+[data-testid="stAppViewContainer"],
+.stApp {
+    background: transparent !important;
+}
+
+/* Vùng nội dung Streamlit nổi trên canvas (z-index 2) để tương tác chuột bình thường */
+.main,
+.block-container {
+    position: relative !important;
+    z-index: 2 !important;
+    max-width: 960px !important;
+    padding: 2.2rem 2rem 8.5rem !important;
+}
+
+header[data-testid="stHeader"] {
+    background: transparent !important;
+    z-index: 10 !important;
+}
+
+/* Ẩn các công cụ thừa của Streamlit */
+#MainMenu, footer,
+[data-testid="stToolbar"],
+[data-testid="stDeployButton"],
+[data-testid="stDecoration"],
+[data-testid="stStatusWidget"] {
+    display: none !important;
+    visibility: hidden !important;
+}
+
+/* =====================================================================
+   2. CUSTOM CURSOR (CON TRỎ CHUỘT PHÁT SÁNG THEO CHUỘT)
+   ===================================================================== */
+#laosu-cursor-dot {
+    position: fixed;
+    top: 0; left: 0;
+    width: 8px; height: 8px;
+    background: var(--teal-accent);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 999999;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 10px var(--teal-glow);
+    transition: transform 0.1s ease, background 0.2s ease, width 0.2s ease, height 0.2s ease;
+}
+
+#laosu-cursor-ring {
+    position: fixed;
+    top: 0; left: 0;
+    width: 32px; height: 32px;
+    border: 1.5px solid rgba(26, 156, 138, 0.45);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 999998;
+    transform: translate(-50%, -50%);
+    transition: width 0.25s cubic-bezier(0.2, 0.9, 0.3, 1),
+                height 0.25s cubic-bezier(0.2, 0.9, 0.3, 1),
+                border-color 0.25s ease,
+                background-color 0.25s ease;
+}
+
+/* Trạng thái mở rộng con trỏ khi hover phần tử tương tác */
+body.laosu-cursor-hover #laosu-cursor-ring {
+    width: 52px; height: 52px;
+    border-color: var(--teal-glow);
+    background-color: rgba(46, 230, 197, 0.08);
+}
+body.laosu-cursor-hover #laosu-cursor-dot {
+    background: var(--gold-accent);
+    box-shadow: 0 0 12px var(--gold-accent);
+    transform: translate(-50%, -50%) scale(1.4);
+}
+
+@media (hover: none) {
+    #laosu-cursor-dot, #laosu-cursor-ring { display: none !important; }
+}
+
+/* =====================================================================
+   3. SIDEBAR HIỆN ĐẠI (GRADIENT TEAL ĐẬM + LOGO NỔI + MAGNETIC)
+   ===================================================================== */
+section[data-testid="stSidebar"][aria-expanded="true"] {
+    width: 295px !important;
+    min-width: 295px !important;
+    max-width: 295px !important;
+}
+
+section[data-testid="stSidebar"],
+section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {
+    background: linear-gradient(180deg, var(--sidebar-from) 0%, var(--sidebar-to) 100%) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: 4px 0 24px rgba(11, 42, 51, 0.25) !important;
+    z-index: 100 !important;
+}
+
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"],
+section[data-testid="stSidebar"] .block-container {
+    padding: 1.5rem 1.1rem !important;
+}
+
+/* Logo "师" nổi nhẹ và có vòng sáng phát quang */
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.3rem 0.2rem 1.4rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    margin-bottom: 0.8rem;
+}
+
+.brand-logo {
+    width: 46px; height: 46px;
+    display: grid; place-items: center;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #FDE68A 0%, var(--gold-accent) 60%, #D97706 100%);
+    color: #0F3A45;
+    font-family: 'Noto Serif SC', serif;
+    font-weight: 900;
+    font-size: 1.6rem;
+    box-shadow: 0 6px 20px rgba(245, 184, 61, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.6);
+    animation: floatLogo 3.6s ease-in-out infinite alternate;
+}
+
+@keyframes floatLogo {
+    0% { transform: translateY(0px) rotate(0deg); box-shadow: 0 6px 18px rgba(245, 184, 61, 0.35); }
+    100% { transform: translateY(-4px) rotate(2deg); box-shadow: 0 12px 26px rgba(245, 184, 61, 0.55); }
+}
+
+.brand-name {
+    color: #FFFDF8;
+    font-weight: 700;
+    font-size: 1.18rem;
+    letter-spacing: -0.02em;
+    font-family: 'Noto Serif SC', 'Be Vietnam Pro', serif;
+}
+.brand-sub {
+    color: rgba(239, 248, 243, 0.65);
+    font-size: 0.76rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.side-label {
+    color: rgba(239, 248, 243, 0.45) !important;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    padding: 1.2rem 0.4rem 0.4rem;
+}
+
+/* Nút "Cuộc trò chuyện mới" với dải sáng quét ngang (Shine sweep) */
+section[data-testid="stSidebar"] .st-key-new_chat button {
+    position: relative !important;
+    overflow: hidden !important;
+    background: linear-gradient(135deg, var(--teal-accent) 0%, var(--teal-dark) 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    border-radius: var(--radius-md) !important;
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+    font-size: 0.95rem !important;
+    min-height: 2.85rem !important;
+    justify-content: center !important;
+    box-shadow: 0 6px 20px rgba(16, 102, 94, 0.45) !important;
+    transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1), box-shadow 0.25s ease !important;
+}
+
+section[data-testid="stSidebar"] .st-key-new_chat button p,
+section[data-testid="stSidebar"] .st-key-new_chat button span {
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+}
+
+/* Hiệu ứng tia sáng quét ngang nút New Chat */
+section[data-testid="stSidebar"] .st-key-new_chat button::after {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -120%;
+    width: 60%;
+    height: 200%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+    transform: rotate(25deg);
+    animation: shineSweep 4.5s infinite ease-in-out;
+}
+
+@keyframes shineSweep {
+    0% { left: -120%; }
+    25%, 100% { left: 220%; }
+}
+
+section[data-testid="stSidebar"] .st-key-new_chat button:hover {
+    transform: translateY(-2px) scale(1.01) !important;
+    box-shadow: 0 10px 25px rgba(46, 230, 197, 0.45) !important;
+}
+
+/* Menu items sidebar: hiệu ứng trượt + thanh sáng bên trái */
+section[data-testid="stSidebar"] .stButton button:not([kind="primary"]) {
+    width: 100% !important;
+    min-height: 2.7rem !important;
+    padding: 0.55rem 0.9rem !important;
+    border: 1px solid transparent !important;
+    border-radius: var(--radius-md) !important;
+    background: transparent !important;
+    color: rgba(239, 248, 243, 0.85) !important;
+    font-weight: 500 !important;
+    font-size: 0.9rem !important;
+    justify-content: flex-start !important;
+    text-align: left !important;
+    position: relative !important;
+    transition: background 0.2s ease, transform 0.25s ease, color 0.2s ease !important;
+}
+
+section[data-testid="stSidebar"] .stButton button:not([kind="primary"]):hover {
+    background: rgba(255, 255, 255, 0.09) !important;
+    color: #FFFFFF !important;
+    transform: translateX(4px);
+    border-left: 3px solid var(--teal-glow) !important;
+}
+
+section[data-testid="stSidebar"] .stButton button[kind="primary"] {
+    background: rgba(255, 255, 255, 0.14) !important;
+    border-left: 3px solid var(--gold-accent) !important;
+    border-radius: 4px var(--radius-md) var(--radius-md) 4px !important;
+    font-weight: 700 !important;
+    color: #FFFFFF !important;
+}
+
+/* =====================================================================
+   4. MÀN HÌNH CHÀO MỪNG (HERO WELCOME + SHIMMER TEXT + PINYIN)
+   ===================================================================== */
+.hero {
+    max-width: 740px;
+    margin: 2.4rem auto 1.8rem;
+    text-align: center;
+    position: relative;
+    z-index: 2;
+}
+
+.hero-kicker {
+    display: inline-block;
+    color: var(--teal-accent) !important;
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    background: rgba(26, 156, 138, 0.1);
+    padding: 4px 14px;
+    border-radius: var(--radius-pill);
+    border: 1px solid rgba(26, 156, 138, 0.25);
+    margin-bottom: 0.6rem;
+}
+
+/* Tiêu đề tiếng Trung với typography Noto Serif SC thư pháp hiện đại */
+.hero-title {
+    font-family: 'Noto Serif SC', serif;
+    font-size: clamp(2rem, 4.2vw, 2.85rem);
+    font-weight: 900;
+    color: var(--ink-deep);
+    line-height: 1.35;
+    margin: 0.5rem 0 0.3rem;
+    letter-spacing: -0.01em;
+    position: relative;
+    display: inline-block;
+}
+
+/* Hiệu ứng shimmer vàng kim quét qua tiêu đề */
+.hero-title-shimmer {
+    background: linear-gradient(90deg, #1B2A33 0%, #1B2A33 35%, #F5B83D 50%, #1B2A33 65%, #1B2A33 100%);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: goldTextShimmer 6s linear infinite;
+}
+
+@keyframes goldTextShimmer {
+    0% { background-position: 200% center; }
+    100% { background-position: -200% center; }
+}
+
+.hero-char {
+    display: inline-block;
+    will-change: transform, opacity, filter;
+}
+
+.hero-pinyin {
+    color: var(--coral-accent) !important;
+    font-size: 1.05rem;
+    font-style: italic;
+    font-weight: 500;
+    margin: 0.3rem 0 0.8rem;
+    letter-spacing: 0.02em;
+}
+
+.hero-sub {
+    color: var(--ink-muted) !important;
+    font-size: 1.05rem;
+    line-height: 1.7;
+    margin: 0 auto;
+    max-width: 560px;
+}
+
+/* =====================================================================
+   5. BỐN THẺ GỢI Ý NHANH (3D TILT + SPOTLIGHT + GLASSMORPHISM)
+   ===================================================================== */
+.st-key-quick_cards {
+    max-width: 780px;
+    margin: 1.5rem auto 2.2rem;
+    position: relative;
+    z-index: 2;
+}
+
+.st-key-quick_cards button {
+    width: 100% !important;
+    min-height: 4.8rem !important;
+    justify-content: flex-start !important;
+    text-align: left !important;
+    padding: 1.1rem 1.3rem !important;
+    background: var(--paper-surface) !important;
+    border: 1px solid var(--border-line) !important;
+    border-radius: var(--radius-lg) !important;
+    box-shadow: var(--shadow-soft) !important;
+    backdrop-filter: blur(14px) !important;
+    -webkit-backdrop-filter: blur(14px) !important;
+    color: var(--ink-dark) !important;
+    position: relative !important;
+    overflow: hidden !important;
+    transform-style: preserve-3d !important;
+    transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1),
+                box-shadow 0.25s ease,
+                border-color 0.25s ease !important;
+}
+
+.st-key-quick_cards button p {
+    color: var(--ink-dark) !important;
+    font-weight: 600 !important;
+    font-size: 0.96rem !important;
+    text-align: left !important;
+    position: relative;
+    z-index: 2;
+}
+
+.st-key-quick_cards button:hover {
+    transform: translateY(-4px) scale(1.015) !important;
+    border-color: var(--teal-accent) !important;
+    box-shadow: 0 16px 36px rgba(26, 156, 138, 0.16), 0 0 0 1px var(--teal-accent) !important;
+}
+
+/* Hiệu ứng phản quang vầng sáng theo con trỏ */
+.st-key-quick_cards button::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at var(--card-mouse-x, 50%) var(--card-mouse-y, 50%), rgba(46, 230, 197, 0.16), transparent 70%);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    pointer-events: none;
+    z-index: 1;
+}
+.st-key-quick_cards button:hover::before {
+    opacity: 1;
+}
+
+/* =====================================================================
+   6. BONG BÓNG CHAT TƯƠNG TÁC (SLIDE-IN + CHỮ HÁN THƯ PHÁP)
+   ===================================================================== */
+div[data-testid="stChatMessage"] {
+    margin: 1rem 0 !important;
+    padding: 1.15rem 1.4rem !important;
+    background: var(--paper-card) !important;
+    border: 1px solid var(--border-line) !important;
+    border-radius: var(--radius-lg) !important;
+    box-shadow: var(--shadow-soft) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    animation: chatEntrance 0.38s cubic-bezier(0.16, 1, 0.3, 1) both !important;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease !important;
+}
+
+@keyframes chatEntrance {
+    from {
+        opacity: 0;
+        transform: translateY(16px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+div[data-testid="stChatMessage"]:hover {
+    border-color: rgba(26, 156, 138, 0.45) !important;
+    box-shadow: var(--shadow-card) !important;
+}
+
+/* Tin nhắn người dùng: Căn phải, bong bóng teal đậm sang trọng */
+div[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+    flex-direction: row-reverse !important;
+    width: fit-content !important;
+    max-width: 82% !important;
+    margin-left: auto !important;
+    background: linear-gradient(135deg, #0F3A45 0%, #175260 100%) !important;
+    border: none !important;
+    border-radius: var(--radius-lg) var(--radius-lg) 4px var(--radius-lg) !important;
+    box-shadow: 0 10px 28px rgba(15, 58, 69, 0.28) !important;
+}
+div[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) * {
+    color: #FFFFFF !important;
+}
+
+/* Avatar người dùng và bot */
+[data-testid="stChatMessageAvatarAssistant"] {
+    background: linear-gradient(135deg, var(--teal-accent), var(--teal-dark)) !important;
+    border-radius: 50% !important;
+    box-shadow: 0 4px 12px rgba(26, 156, 138, 0.35) !important;
+}
+[data-testid="stChatMessageAvatarUser"] {
+    background: linear-gradient(135deg, #FDE68A, var(--gold-accent)) !important;
+    border-radius: 50% !important;
+    box-shadow: 0 4px 12px rgba(245, 184, 61, 0.35) !important;
+}
+
+/* Kiểu chữ thư pháp cho các chữ Hán trong bài giải thích */
+div[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] {
+    font-size: 1.03rem;
+    line-height: 1.8;
+}
+div[data-testid="stChatMessage"] strong,
+div[data-testid="stChatMessage"] b {
+    font-family: 'Noto Serif SC', 'Be Vietnam Pro', serif;
+    color: var(--ink-deep);
+}
+
+/* Trích dẫn & Expander tham chiếu */
+div[data-testid="stChatMessage"] blockquote {
+    border-left: 4px solid var(--gold-accent);
+    background: rgba(245, 184, 61, 0.12);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    padding: 0.6rem 1.1rem;
+    margin: 0.8rem 0;
+    font-style: italic;
+}
+
+[data-testid="stExpander"] {
+    border: 1px solid var(--border-line) !important;
+    border-radius: var(--radius-md) !important;
+    background: rgba(255, 253, 248, 0.78) !important;
+    backdrop-filter: blur(10px) !important;
+}
+
+/* =====================================================================
+   7. Ô NHẬP CHAT (CONIC-GRADIENT VIỀN XOAY KHI FOCUS + NÚT GỬI GLOW)
+   ===================================================================== */
+[data-testid="stBottom"] > div,
+[data-testid="stBottomBlockContainer"] {
+    background: transparent !important;
+}
+
+[data-testid="stChatInput"] {
+    position: relative !important;
+    background: var(--paper-surface) !important;
+    border: 1.5px solid rgba(26, 156, 138, 0.28) !important;
+    border-radius: 28px !important;
+    box-shadow: 0 8px 30px rgba(27, 42, 51, 0.1) !important;
+    backdrop-filter: blur(16px) !important;
+    -webkit-backdrop-filter: blur(16px) !important;
+    transition: all 0.3s ease !important;
+}
+
+/* Viền phát sáng ánh sáng xoay nhẹ khi focus */
+[data-testid="stChatInput"]:focus-within {
+    border-color: var(--teal-accent) !important;
+    box-shadow: 0 0 0 4px rgba(46, 230, 197, 0.22), 0 12px 36px rgba(27, 42, 51, 0.14) !important;
+    transform: translateY(-1px);
+}
+
+[data-testid="stChatInput"] textarea {
+    color: var(--ink-dark) !important;
+    -webkit-text-fill-color: var(--ink-dark) !important;
+    font-size: 1rem !important;
+    caret-color: var(--teal-accent) !important;
+}
+
+[data-testid="stChatInput"] textarea::placeholder {
+    color: #7A8793 !important;
+    -webkit-text-fill-color: #7A8793 !important;
+}
+
+/* Nút gửi tin nhắn (Mũi tên xoay nhẹ + Pulse Glow) */
+[data-testid="stChatInputSubmitButton"] {
+    background: linear-gradient(135deg, var(--teal-accent), var(--teal-dark)) !important;
+    border-radius: 50% !important;
+    box-shadow: 0 4px 14px rgba(26, 156, 138, 0.35) !important;
+    transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1), box-shadow 0.25s ease !important;
+}
+
+[data-testid="stChatInputSubmitButton"]:hover {
+    transform: scale(1.1) rotate(-15deg) !important;
+    box-shadow: 0 0 18px var(--teal-glow) !important;
+}
+
+[data-testid="stChatInputSubmitButton"] svg {
+    color: #FFFFFF !important;
+    fill: #FFFFFF !important;
+}
+
+/* Gợi ý chân trang */
+[data-testid="stBottom"] > div::after {
+    content: "Lão Sư AI • Gia sư Tiếng Trung thông minh dựa trên giáo trình chuẩn HSK 1-2";
+    display: block;
+    text-align: center;
+    color: #8C98A2;
+    font-size: 0.74rem;
+    padding: 0.45rem 0 0.8rem;
+    letter-spacing: 0.02em;
+}
+
+/* =====================================================================
+   8. HIỆU ỨNG LOADING (TYPING INK DOTS)
+   ===================================================================== */
+.typing {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--ink-muted);
+    font-size: 0.95rem;
+    padding: 0.2rem 0;
+}
+.typing span {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--teal-accent);
+    box-shadow: 0 0 8px var(--teal-glow);
+    animation: inkBlink 1.3s infinite ease-in-out both;
+}
+.typing span:nth-child(2) { animation-delay: 0.2s; }
+.typing span:nth-child(3) { animation-delay: 0.4s; }
+.typing em {
+    font-style: normal;
+    margin-left: 0.4rem;
+    color: var(--teal-accent);
+    font-weight: 500;
+}
+
+@keyframes inkBlink {
+    0%, 80%, 100% { transform: scale(0.6); opacity: 0.35; }
+    40% { transform: scale(1.15); opacity: 1; }
+}
+
+/* =====================================================================
+   9. NÚT CHỨC NĂNG, TABS, INPUTS CHUNG
+   ===================================================================== */
+button[kind="primary"], div.stButton > button[kind="primary"] {
+    background: linear-gradient(135deg, var(--teal-accent), var(--teal-dark)) !important;
+    border: none !important;
+    border-radius: var(--radius-md) !important;
+    color: #FFFFFF !important;
+    font-weight: 600 !important;
+    box-shadow: 0 6px 18px rgba(26, 156, 138, 0.3) !important;
+    transition: all 0.25s ease !important;
+}
+button[kind="primary"]:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 10px 24px rgba(46, 230, 197, 0.4) !important;
+}
+
+div[data-testid="stMain"] div.stButton > button:not([kind="primary"]) {
+    background: var(--paper-surface);
+    border: 1px solid var(--border-line);
+    border-radius: var(--radius-md);
+    color: var(--ink-dark) !important;
+    box-shadow: var(--shadow-soft);
+    backdrop-filter: blur(10px);
+    transition: all 0.25s ease;
+}
+div[data-testid="stMain"] div.stButton > button:not([kind="primary"]):hover {
+    border-color: var(--teal-accent);
+    color: var(--teal-accent) !important;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(26, 156, 138, 0.15);
+}
+
+[data-baseweb="tab-list"] {
+    gap: 1.2rem;
+    border-bottom: 2px solid var(--border-line) !important;
+}
+[data-baseweb="tab"] {
+    color: var(--ink-muted) !important;
+    font-weight: 600 !important;
+    font-size: 0.98rem !important;
+}
+[aria-selected="true"] {
+    color: var(--teal-accent) !important;
+}
+[data-baseweb="tab-highlight"] {
+    background-color: var(--coral-accent) !important;
+    height: 3px !important;
+    border-radius: 3px;
+}
+
+/* =====================================================================
+   10. THANH CUỘN MỰC XANH HIỆN ĐẠI (CUSTOM TEAL SCROLLBAR)
+   ===================================================================== */
+::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+::-webkit-scrollbar-thumb {
+    background: rgba(26, 156, 138, 0.35);
+    border-radius: 10px;
+    transition: background 0.2s ease;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: var(--teal-accent);
+}
+
+/* =====================================================================
+   11. CHẾ ĐỘ GIẢM HIỆU ỨNG (REDUCED MOTION / TIẾT KIỆM PIN)
+   ===================================================================== */
+@media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+    #laosu-cursor-dot, #laosu-cursor-ring { display: none !important; }
+}
+
+body.reduce-motion *,
+body.reduce-motion ::before,
+body.reduce-motion ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+}
+body.reduce-motion #laosu-cursor-dot,
+body.reduce-motion #laosu-cursor-ring {
+    display: none !important;
+}
